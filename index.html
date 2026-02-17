@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hedge Double Chance</title>
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1f6fff">
+
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; padding: 18px; background: #f6f7fb; }
+    .card { max-width: 600px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+    h1 { font-size: 18px; margin: 0 0 10px; }
+    .sub { font-size: 12px; color: #666; margin: 0 0 12px; line-height: 1.35; }
+    .row { display: grid; grid-template-columns: 1fr 155px; gap: 10px; align-items: center; margin: 10px 0; min-width: 0; }
+    label { font-size: 14px; color: #222; min-width: 0; }
+    input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid #d7dbe7; font-size: 15px; text-align: right; }
+    input:focus { outline: none; border-color: #7aa7ff; box-shadow: 0 0 0 3px rgba(122,167,255,.25); }
+    .out { background: #f2f6ff; border: 1px solid #d7e3ff; }
+    .divider { height: 1px; background: #eee; margin: 14px 0; }
+    .outputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .outbox { min-width: 0; }
+    .outbox .olabel { font-size: 13px; color: #222; margin: 0 0 6px; font-weight: 700; }
+    .pill { display:inline-block; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 1px solid transparent; }
+    .yes { background: #e8fff0; color: #167a3a; border-color: #bff0cf; }
+    .no  { background: #ffecec; color: #a01818; border-color: #ffc7c7; }
+    button { width: 100%; padding: 11px 12px; border-radius: 12px; border: none; background: #1f6fff; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 10px; }
+    button:active { transform: scale(.99); }
+    .small { font-size: 12px; color: #555; margin-top: 6px; }
+    .muted { color: #666; font-size: 12px; margin-top: 10px; }
+
+    @media (max-width: 420px) {
+      .outputs { grid-template-columns: 1fr; }
+      .row { grid-template-columns: 1fr 165px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Υπολογιστής Ισοστάθμισης (Double Chance: 1X / X2 / 12)</h1>
+    <p class="sub">
+      Βάζεις ποντάρισμα στο <b>1X</b> και τις αποδόσεις. Υπολογίζει αυτόματα τα πονταρίσματα σε <b>X2</b> και <b>12</b>
+      ώστε να ισχύει: A·O1X = B·OX2 = C·O12. Σε κάθε αποτέλεσμα κερδίζουν 2 επιλογές.
+    </p>
+
+    <div class="row">
+      <label for="stakeA">Ποντάρισμα στο 1X (A) €</label>
+      <input id="stakeA" type="number" inputmode="decimal" step="0.01" value="100">
+    </div>
+
+    <div class="row">
+      <label for="o1x">Απόδοση 1X (O1X)</label>
+      <input id="o1x" type="number" inputmode="decimal" step="0.01" value="1.50">
+    </div>
+    <div class="row">
+      <label for="ox2">Απόδοση X2 (OX2)</label>
+      <input id="ox2" type="number" inputmode="decimal" step="0.01" value="1.55">
+    </div>
+    <div class="row">
+      <label for="o12">Απόδοση 12 (O12)</label>
+      <input id="o12" type="number" inputmode="decimal" step="0.01" value="1.40">
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="row">
+      <label>Ποντάρισμα στο X2 (B) €</label>
+      <input id="stakeB" class="out" type="text" readonly>
+    </div>
+    <div class="row">
+      <label>Ποντάρισμα στο 12 (C) €</label>
+      <input id="stakeC" class="out" type="text" readonly>
+    </div>
+
+    <div class="outputs">
+      <div class="outbox">
+        <div class="olabel">Σύνολο (A+B+C) €</div>
+        <input id="total" class="out" type="text" readonly>
+      </div>
+      <div class="outbox">
+        <div class="olabel">Καθαρό κέρδος €</div>
+        <input id="profit" class="out" type="text" readonly>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <label>Arbitrage;</label>
+      <div id="arb" class="pill no">—</div>
+    </div>
+
+    <button id="copyBtn">Αντιγραφή B + C</button>
+    <div class="small" id="copyMsg"></div>
+
+    <div class="muted">
+      Σημείωση: Arbitrage εδώ ελέγχεται με: (1/O1X + 1/OX2 + 1/O12) &lt; 2.
+    </div>
+  </div>
+
+<script>
+  const els = {
+    stakeA: document.getElementById('stakeA'),
+    o1x: document.getElementById('o1x'),
+    ox2: document.getElementById('ox2'),
+    o12: document.getElementById('o12'),
+    stakeB: document.getElementById('stakeB'),
+    stakeC: document.getElementById('stakeC'),
+    total: document.getElementById('total'),
+    profit: document.getElementById('profit'),
+    arb: document.getElementById('arb'),
+    copyBtn: document.getElementById('copyBtn'),
+    copyMsg: document.getElementById('copyMsg')
+  };
+
+  const fmt2 = (n) => isFinite(n) ? n.toFixed(2) : "";
+
+  function calc() {
+    const A = parseFloat(els.stakeA.value);
+    const O1X = parseFloat(els.o1x.value);
+    const OX2 = parseFloat(els.ox2.value);
+    const O12 = parseFloat(els.o12.value);
+
+    if (!(A>0) || !(O1X>1) || !(OX2>1) || !(O12>1)) {
+      els.stakeB.value = "";
+      els.stakeC.value = "";
+      els.total.value = "";
+      els.profit.value = "";
+      els.arb.textContent = "—";
+      els.arb.className = "pill no";
+      return;
+    }
+
+    // Equalize: A*O1X = B*OX2 = C*O12
+    const R = A * O1X;
+    const B = R / OX2;
+    const C = R / O12;
+
+    const total = A + B + C;
+    // Any outcome pays 2 winning bets => return = 2*R
+    const profit = (2 * R) - total;
+
+    els.stakeB.value = fmt2(B);
+    els.stakeC.value = fmt2(C);
+    els.total.value = fmt2(total);
+    els.profit.value = fmt2(profit);
+
+    const isArb = (1/O1X + 1/OX2 + 1/O12) < 2;
+    els.arb.textContent = isArb ? "ΝΑΙ" : "ΟΧΙ";
+    els.arb.className = "pill " + (isArb ? "yes" : "no");
+  }
+
+  ["input","change"].forEach(ev => {
+    els.stakeA.addEventListener(ev, calc);
+    els.o1x.addEventListener(ev, calc);
+    els.ox2.addEventListener(ev, calc);
+    els.o12.addEventListener(ev, calc);
+  });
+
+  els.copyBtn.addEventListener("click", async () => {
+    els.copyMsg.textContent = "";
+    const B = els.stakeB.value, C = els.stakeC.value;
+    if (!B || !C) return;
+    const text = `B (X2): ${B}€\nC (12): ${C}€`;
+    try {
+      await navigator.clipboard.writeText(text);
+      els.copyMsg.textContent = "✅ Αντιγράφηκε (B & C)";
+    } catch {
+      const tmp = document.createElement("textarea");
+      tmp.value = text;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      document.body.removeChild(tmp);
+      els.copyMsg.textContent = "✅ Αντιγράφηκε (B & C)";
+    }
+  });
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  calc();
+</script>
+</body>
+</html>
